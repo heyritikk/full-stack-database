@@ -1,0 +1,44 @@
+trigger:
+  branches:
+    include:
+      - develop
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: DB_Security_And_Validate
+    displayName: 'DB Secret Scan & SQL Safety Gate'
+    jobs:
+      - job: Validate_SQL
+        steps:
+          - checkout: self
+            fetchDepth: 0
+            displayName: 'DB scripts download karo'
+
+          - script: |
+              echo "=== Checking SQL files ==="
+              find migrations stored-procedures seed-data -type f -name "*.sql"
+            displayName: 'SQL files list karo'
+
+          - script: |
+              echo "=== SQL Safety Gate (checking for dangerous commands) ==="
+              if grep -rniE "DROP DATABASE|TRUNCATE TABLE" migrations/ stored-procedures/ seed-data/; then
+                echo "##[error]Dangerous SQL command found! Review required."
+                exit 1
+              fi
+              echo "SQL Safety Gate passed!"
+            displayName: 'SQL Safety Gate'
+
+  - stage: Publish_DB_Artifact
+    displayName: 'Publish DB Scripts Artifact'
+    dependsOn: DB_Security_And_Validate
+    jobs:
+      - job: Publish
+        steps:
+          - checkout: self
+          - task: PublishBuildArtifacts@1
+            displayName: 'DB scripts artifact publish karo'
+            inputs:
+              PathtoPublish: '$(Build.SourcesDirectory)'
+              ArtifactName: 'db-scripts'

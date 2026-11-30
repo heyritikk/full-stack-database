@@ -24,22 +24,21 @@ stages:
                     scriptLocation: 'inlineScript'
                     inlineScript: |
                       set -e
+                      export PATH="$PATH:/opt/mssql-tools18/bin:/opt/mssql-tools/bin"
                       ENV="sit"
                       RG="rg-budget-${ENV}"
-                      SQL_SERVER="sql-budget-${ENV}-rk"
+                      SQL_SERVER="sql-budget-${ENV}-rk26"
                       KV_NAME="kv-budget-${ENV}-rk"
                       DB_NAME="BudgetTrackerDb"
 
-                      # 1. Key Vault se SQL password lo (runtime pe, no hardcode)
                       MY_IP=$(curl -s https://api.ipify.org)
+                      az keyvault network-rule add --name "$KV_NAME" --ip-address "${MY_IP}/32" > /dev/null || true
                       az sql server firewall-rule create -g "$RG" -s "$SQL_SERVER" -n "PipelineAgentTemp" --start-ip-address "$MY_IP" --end-ip-address "$MY_IP" > /dev/null
                       trap "az sql server firewall-rule delete -g $RG -s $SQL_SERVER -n PipelineAgentTemp > /dev/null || true" EXIT
 
-                      # Ensure current deployer can read secret or fetch from Key Vault
                       SQL_PASS=$(az keyvault secret show --vault-name "$KV_NAME" --name "sql-admin-password" --query value -o tsv)
 
-                      # 2. Run Stored Procedures & Seed scripts via sqlcmd
                       for f in stored-procedures/*.sql seed-data/*.sql; do
                         echo "Running: $f"
-                        sqlcmd -S "${SQL_SERVER}.database.windows.net" -d "$DB_NAME" -U "sqladmin" -P "$SQL_PASS" -i "$f" -b
+                        sqlcmd -S "${SQL_SERVER}.database.windows.net" -d "$DB_NAME" -U "sqladmin" -P "$SQL_PASS" -i "$f" -b -C
                       done

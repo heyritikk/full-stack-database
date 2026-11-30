@@ -24,7 +24,12 @@ stages:
                     scriptLocation: 'inlineScript'
                     inlineScript: |
                       set -e
-                      export PATH="$PATH:/opt/mssql-tools18/bin:/opt/mssql-tools/bin"
+                      curl -sL https://github.com/microsoft/go-sqlcmd/releases/latest/download/sqlcmd-linux-amd64.tar.bz2 -o /tmp/sqlcmd.tar.bz2
+                      mkdir -p "$HOME/.local/bin"
+                      tar -xjf /tmp/sqlcmd.tar.bz2 -C "$HOME/.local/bin"
+                      export PATH="$HOME/.local/bin:$PATH"
+                      rm -f /tmp/sqlcmd.tar.bz2
+
                       ENV="sit"
                       RG="rg-budget-${ENV}"
                       SQL_SERVER="sql-budget-${ENV}-rk26"
@@ -40,5 +45,5 @@ stages:
 
                       for f in stored-procedures/*.sql seed-data/*.sql; do
                         echo "Running: $f"
-                        sqlcmd -S "${SQL_SERVER}.database.windows.net" -d "$DB_NAME" -U "sqladmin" -P "$SQL_PASS" -i "$f" -b -C
+                        sqlcmd -S "${SQL_SERVER}.database.windows.net" -d "$DB_NAME" -U "sqladmin" -P "$SQL_PASS" -i "$f" -b
                       done
